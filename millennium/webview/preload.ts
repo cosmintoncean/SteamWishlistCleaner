@@ -4,6 +4,9 @@ import { mountPanel } from '../../shared/panel';
 import { scan, type FetchLike, type Game } from '../../shared/steam-api';
 import { changeWishlist, getToken } from '../../shared/store-page';
 
+// Exported by the plugin's frontend (see frontend/index.tsx).
+declare const frontend: { getLoginCookie(): Promise<string> };
+
 const UNDO_KEY = 'sfwc-lastRemoved';
 const OPTIONS_KEY = 'sfwc-options';
 
@@ -15,7 +18,7 @@ export default async function main() {
 
 	mountPanel({
 		scan: async (options, onProgress) =>
-			scan(await getToken(), fetchViaBackend, options, onProgress),
+			scan(await getToken(() => frontend.getLoginCookie()), fetchViaBackend, options, onProgress),
 		loadOptions: async () => JSON.parse(localStorage.getItem(OPTIONS_KEY) ?? 'null') ?? undefined,
 		saveOptions: async (options) => localStorage.setItem(OPTIONS_KEY, JSON.stringify(options)),
 		change: changeWishlist,

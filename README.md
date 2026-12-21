@@ -162,16 +162,17 @@ Plus games are not checked. If you want your own copy of a game, keep it.
 
 ## Privacy
 
-Your Steam web access token is read from a store page and used only for requests to
+Your Steam access token is read from Steam's login cookie (the browser extension asks for the
+`cookies` permission for this) or from the store page, and used only for requests to
 `api.steampowered.com`. It is not saved or logged. Only your **Check against** choices and
 the games from your latest removal are stored, on your device. Subscription catalogs are
 read from Microsoft and PlayStation sites without your Steam details. There are no
 analytics or ads. Full policy: [PRIVACY.md](PRIVACY.md).
 
 - **Millennium:** the plugin's backend makes the requests, limited to the read-only
-  addresses it needs.
-- **Decky:** the backend runs the token and wishlist requests inside an open store page,
-  through Steam's local debugger.
+  addresses it needs. The plugin reads Steam's login cookie through Steam's local debugger.
+- **Decky:** the backend reads Steam's login cookie and runs the wishlist requests inside an
+  open store page, through Steam's local debugger.
 
 ## Build from source
 

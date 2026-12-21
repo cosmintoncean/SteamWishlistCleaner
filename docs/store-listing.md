@@ -34,6 +34,8 @@ Removes games from the user's Steam wishlist that they can already play.
 | Permission | Justification |
 |---|---|
 | `storage` | Saves the user's check choices, country code and the list of games from their latest removal, for undo. |
+| `cookies` | Reads the user's Steam login cookie (`steamLoginSecure`) on store.steampowered.com. It holds the access token that Steam's requests need, since Steam's December 2026 store redesign removed the older way to get it. Used in memory only; never stored or sent anywhere except Steam. |
+| `https://store.steampowered.com/*` | Needed to read that cookie. |
 | `https://store.steampowered.com/wishlist*` (content script) | Shows the panel on the wishlist page, reads the signed-in user's Steam access token, and removes or restores wishlist games when the user asks. |
 | `https://api.steampowered.com/*` | Reads the user's wishlist, Steam Family library and game names. |
 | `https://catalog.gamepass.com/*`, `https://displaycatalog.mp.microsoft.com/*` | Reads the public Game Pass catalog, only if the user ticks Game Pass. |
@@ -107,7 +109,7 @@ To test:
 4. Click "Scan wishlist". To get a match, first wishlist a game on Steam that is also in PC Game Pass and that the account does not own.
 5. Click "Remove selected", click again to confirm, then click "Undo last removal".
 
-All code is in the package; no remote code is loaded. The Steam access token is read from the store page and sent only to api.steampowered.com.
+All code is in the package; no remote code is loaded. The Steam access token is read from Steam's login cookie (the cookies permission) and sent only to api.steampowered.com. It is used in memory and never stored.
 ```
 
 # Chrome Web Store

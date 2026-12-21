@@ -1,5 +1,6 @@
 // Public subscription catalogs. None of these is a documented API.
 import type { FetchLike } from "./steam-api";
+import { readJson } from "./read-json";
 import { labelOf, type SourceId } from "./sources";
 
 export type PassId = Exclude<SourceId, "family">;
@@ -25,7 +26,7 @@ async function getJson(url: string, fetchFn: FetchLike) {
   try {
     const res = await Promise.race([fetchFn(url), timeout]);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return await res.json();
+    return await readJson(res, "The catalog");
   } finally {
     clearTimeout(timer);
   }

@@ -4,9 +4,12 @@ import { changeWishlist, getToken } from "../shared/store-page";
 const UNDO_KEY = "lastRemoved";
 const OPTIONS_KEY = "options";
 
+const readLoginCookie = async () =>
+  (await chrome.runtime.sendMessage({ type: "loginCookie" }))?.value;
+
 mountPanel({
   async scan(options) {
-    const token = await getToken();
+    const token = await getToken(readLoginCookie);
     const reply = await chrome.runtime.sendMessage({ type: "scan", token, options });
     if (!reply?.ok) throw new Error(reply?.error ?? "The scan failed.");
     return reply.result;

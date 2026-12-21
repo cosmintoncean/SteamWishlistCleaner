@@ -15,6 +15,7 @@ import { FaBroom } from "react-icons/fa";
 
 import { changeMany, type WishlistAction } from "../../shared/change-many";
 import { DEVELOPER_URL, KOFI_URL } from "../../shared/credits";
+import { tokenFromLoginCookie } from "../../shared/login-cookie";
 import {
   describeScan,
   scan,
@@ -24,7 +25,10 @@ import {
 } from "../../shared/steam-api";
 import { labelOf, SOURCES, toOptions, type ScanOptions } from "../../shared/sources";
 
-const getToken = callable<[], { ok: boolean; token?: string; error?: string }>("get_token");
+const getSession = callable<
+  [],
+  { ok: boolean; cookie?: string | null; token?: string; error?: string }
+>("get_token");
 const changeWishlist = callable<[action: WishlistAction, appid: number], boolean>("change_wishlist");
 
 const UNDO_KEY = "sfwc-lastRemoved";
@@ -82,10 +86,18 @@ async function run(task: () => Promise<void>) {
 const scanWishlist = () =>
   run(async () => {
     update({ message: "Scanning…", matches: [], kept: [] });
-    const session = await getToken();
-    if (!session.ok || !session.token) throw new Error(session.error ?? "The scan failed.");
+    const session = await getSession();
+    if (!session.ok) throw new Error(session.error ?? "The scan failed.");
+    const fromCookie = tokenFromLoginCookie(session.cookie ?? undefined);
+    const token = "token" in fromCookie ? fromCookie.token : session.token;
+    if (!token) {
+      throw new Error(
+        `Couldn't get your Steam sign-in token (${"why" in fromCookie ? fromCookie.why : "none found"}). ` +
+          "Sign in to the Steam Store, then try again.",
+      );
+    }
     const result = await scan(
-      session.token,
+      token,
       (url) => fetchNoCors(url),
       state.options,
       (progress) => update({ message: `Scanning… ${progress}` }),

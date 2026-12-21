@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- Fix scans failing with `Unexpected token '<', "<!DOCTYPE "... is not valid JSON`. Steam's
+  December 2026 store redesign retired the page that handed out the sign-in token, so it now
+  returns a web page even when signed in.
+- Browser extension: gets the token from Steam's login cookie instead. This adds the
+  `cookies` permission and access to `store.steampowered.com`, so browsers will ask you to
+  accept the update. The token is used in memory only.
+- If Steam sends a web page, the error now says so and what to do, rather than a parser message.
+- Millennium and Decky: read the same cookie through Steam's local debugger. Not yet tested
+  against Steam's new store.
+
 ## 1.0.0 (26 November 2026)
 
 First official release.

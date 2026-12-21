@@ -1,13 +1,16 @@
 # Privacy policy
 
-Last updated: 26 November 2026
+Last updated: 21 December 2026
 
 Steam Wishlist Cleaner runs on your own device. Its authors run no server, collect nothing and
 receive none of your data. It has no analytics or advertising.
 
 ## What it reads
 
-- Your Steam web access token, read from your signed-in Steam store page.
+- Your Steam access token. Steam keeps it in your login cookie on the store site. The browser
+  extension reads that cookie (`steamLoginSecure`) to get the token. The Millennium and Decky
+  versions get it from Steam's local debugger. It is used in memory only, and is not saved,
+  logged or sent anywhere except Steam.
 - Your Steam ID (contained in that token), wishlist and Steam Family library.
 
 ## Where requests go

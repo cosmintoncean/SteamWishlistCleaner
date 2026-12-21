@@ -5,7 +5,7 @@ import { build } from "esbuild";
 // Bundle the shared TypeScript so it can be imported here.
 const { outputFiles } = await build({
   stdin: {
-    contents: ["steam-api", "change-many", "sources", "titles", "backend-reply"]
+    contents: ["steam-api", "change-many", "sources", "titles", "backend-reply", "store-page", "read-json", "login-cookie"]
       .map((name) => `export * from "./${name}";`)
       .join(""),
     resolveDir: "shared",
@@ -22,6 +22,9 @@ const {
   toOptions,
   normalizeTitle,
   backendResponse,
+  getToken,
+  readJson,
+  tokenFromLoginCookie,
 } = await import(`data:text/javascript,${encodeURIComponent(outputFiles[0].text)}`);
 
 const ME = "76561190000000001";
@@ -183,4 +186,97 @@ test("backend replies are read whether or not they arrive decoded", async () => 
     assert.deepEqual(await response.json(), data);
   }
   assert.equal(backendResponse({ status: 403, body: "" }).ok, false);
+});
+
+const goodToken = "aaa.bbb.ccc";
+const withPage = ({ fetchFn, attribute }) => {
+  globalThis.fetch = fetchFn;
+  globalThis.document = {
+    getElementById: () => (attribute ? { getAttribute: () => attribute } : null),
+  };
+};
+const pageInsteadOfJson = async () => {
+  throw new SyntaxError('Unexpected token \'<\', "<!DOCTYPE "... is not valid JSON');
+};
+
+test("a token comes from Steam when signed in", async () => {
+  withPage({
+    fetchFn: async () => ({ ok: true, redirected: false, json: async () => ({ data: { webapi_token: goodToken } }) }),
+  });
+  assert.equal(await getToken(), goodToken);
+});
+
+test("signed out, Steam redirects to a web page, and the error says so", async () => {
+  withPage({
+    fetchFn: async () => ({ ok: true, redirected: true, url: "https://store.steampowered.com/", json: pageInsteadOfJson }),
+  });
+  await assert.rejects(getToken(), (error) => {
+    assert.match(error.message, /redirected the request to \//);
+    assert.match(error.message, /Sign in to the Steam store/);
+    assert.ok(!/Unexpected token|DOCTYPE/.test(error.message));
+    return true;
+  });
+});
+
+test("a web page instead of JSON never reaches the user as a parser error", async () => {
+  withPage({ fetchFn: async () => ({ ok: true, redirected: false, json: pageInsteadOfJson }) });
+  await assert.rejects(getToken(), /Steam sent a web page/);
+  withPage({ fetchFn: async () => ({ ok: false, status: 403, json: pageInsteadOfJson }) });
+  await assert.rejects(getToken(), /HTTP 403/);
+  withPage({ fetchFn: async () => { throw new TypeError("network"); } });
+  await assert.rejects(getToken(), /the request failed/);
+  await assert.rejects(readJson({ json: pageInsteadOfJson }, "The catalog"), /returned a web page instead of data/);
+});
+
+test("the token on the page is the fallback", async () => {
+  const failing = async () => ({ ok: true, redirected: true, url: "https://store.steampowered.com/", json: pageInsteadOfJson });
+  withPage({ fetchFn: failing, attribute: JSON.stringify(goodToken) });
+  assert.equal(await getToken(), goodToken);
+  withPage({ fetchFn: failing, attribute: "not a token" });
+  await assert.rejects(getToken(), /sign-in token/);
+});
+
+const jwt = (claims) =>
+  `h.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.s`;
+
+test("the access token is taken from Steam's login cookie", () => {
+  const token = jwt({ sub: ME, exp: 4102444800 }); // year 2100
+  for (const value of [`${ME}||${token}`, `${ME}%7C%7C${token}`]) {
+    assert.deepEqual(tokenFromLoginCookie(value), { token });
+  }
+});
+
+test("a missing, odd or expired login cookie is explained, not used", () => {
+  assert.match(tokenFromLoginCookie(undefined).why, /no Steam login cookie/);
+  assert.match(tokenFromLoginCookie("nonsense").why, /unexpected format/);
+  assert.match(tokenFromLoginCookie(`${ME}||not-a-jwt`).why, /unexpected format/);
+  const old = jwt({ sub: ME, exp: 1000 });
+  assert.match(tokenFromLoginCookie(`${ME}||${old}`).why, /expired/);
+});
+
+test("the login cookie is tried first, and the other ways only after it fails", async () => {
+  const cookieToken = jwt({ sub: ME, exp: 4102444800 });
+  let asked = 0;
+  withPage({ fetchFn: async () => { asked++; throw new Error("not needed"); } });
+  assert.equal(await getToken(async () => `${ME}||${cookieToken}`), cookieToken);
+  assert.equal(asked, 0, "no request is needed when the cookie works");
+
+  withPage({
+    fetchFn: async () => ({ ok: true, redirected: false, json: async () => ({ data: { webapi_token: goodToken } }) }),
+  });
+  assert.equal(await getToken(async () => undefined), goodToken);
+
+  withPage({ fetchFn: async () => ({ ok: true, redirected: false, json: pageInsteadOfJson }) });
+  await assert.rejects(getToken(async () => undefined), (error) => {
+    assert.match(error.message, /no Steam login cookie; Steam sent a web page/);
+    return true;
+  });
+});
+
+test("a cookie reader that fails straight away is skipped, not fatal", async () => {
+  withPage({
+    fetchFn: async () => ({ ok: true, redirected: false, json: async () => ({ data: { webapi_token: goodToken } }) }),
+  });
+  assert.equal(await getToken(() => { throw new ReferenceError("frontend is not defined"); }), goodToken);
+  assert.equal(await getToken(async () => { throw new Error("nope"); }), goodToken);
 });

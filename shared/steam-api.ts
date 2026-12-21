@@ -1,6 +1,7 @@
 // The wishlist scan. Steam's endpoints used here are undocumented and may change.
 import { catalogTitles, chunk, type PassId, type Progress } from "./catalogs";
 import { labelOf, type ScanOptions, type SourceId } from "./sources";
+import { readJson } from "./read-json";
 import { normalizeTitle } from "./titles";
 
 const API = "https://api.steampowered.com";
@@ -76,7 +77,7 @@ async function get(method: string, params: Record<string, string>, fetchFn: Fetc
   const res = await fetchFn(url);
   // Never put the URL in an error message: it contains the access token.
   if (!res.ok) throw new Error(`Steam request ${method} failed (HTTP ${res.status}).`);
-  const body = await res.json();
+  const body = await readJson(res, `Steam request ${method}`);
   if (!body.response) throw new Error(`Steam request ${method} returned no data.`);
   return body.response;
 }

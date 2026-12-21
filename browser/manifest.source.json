@@ -6,8 +6,9 @@
   "homepage_url": "https://comaapps.dev/",
   "icons": {"16": "icons/icon-16.png", "48": "icons/icon-48.png", "128": "icons/icon-128.png"},
   "description": "Remove Steam wishlist games you can already play through Steam Family, Game Pass or PS Plus.",
-  "permissions": ["storage"],
+  "permissions": ["storage", "cookies"],
   "host_permissions": [
+    "https://store.steampowered.com/*",
     "https://api.steampowered.com/*",
     "https://catalog.gamepass.com/*",
     "https://displaycatalog.mp.microsoft.com/*",

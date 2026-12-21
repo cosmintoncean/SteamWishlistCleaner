@@ -28,19 +28,25 @@ class Context:
 
 
 class Socket:
-    def __init__(self, reply):
-        self.reply, self.sent = reply, []
+    def __init__(self, reply, cookies):
+        self.reply, self.cookies, self.sent = reply, cookies, []
 
     async def send_json(self, data):
         self.sent.append(data)
 
     async def __aiter__(self):
-        for data in ({"method": "noise"}, {"id": 1, **self.reply}):
+        asked = self.sent[-1]["method"] if self.sent else None
+        answer = (
+            {"result": {"cookies": self.cookies}}
+            if asked == "Network.getCookies" and self.cookies is not None
+            else self.reply
+        )
+        for data in ({"method": "noise"}, {"id": 1, **answer}):
             yield types.SimpleNamespace(json=lambda data=data: data)
 
 
-def fake_steam(tab_urls, reply):
-    socket = Socket(reply)
+def fake_steam(tab_urls, reply, cookies=None):
+    socket = Socket(reply, cookies)
     opened = []
 
     class Response:
@@ -76,14 +82,36 @@ class DeckyBackendTest(unittest.TestCase):
              "https://store.steampowered.com/app/1/"],
             value("abc"),
         )
-        self.assertEqual(self.run_async(main.Plugin().get_token()), {"ok": True, "token": "abc"})
-        self.assertEqual(opened, ["https://store.steampowered.com/app/1/#ws"])
+        reply = self.run_async(main.Plugin().get_token())
+        self.assertEqual((reply["ok"], reply["token"], reply["cookie"]), (True, "abc", None))
+        self.assertEqual(opened, ["https://store.steampowered.com/app/1/#ws"] * 2)
 
     def test_asks_for_the_store_when_it_is_closed(self):
         fake_steam(["https://steamloopback.host/index.html"], value("abc"))
         reply = self.run_async(main.Plugin().get_token())
         self.assertFalse(reply["ok"])
         self.assertIn("Open the Steam Store", reply["error"])
+
+    def test_returns_the_login_cookie_from_the_store_page_only(self):
+        socket, opened = fake_steam(
+            ["https://store.steampowered.com/wishlist/"],
+            value(""),
+            cookies=[
+                {"name": "sessionid", "value": "x"},
+                {"name": "steamLoginSecure", "value": "7656||a.b.c"},
+            ],
+        )
+        reply = self.run_async(main.Plugin().get_token())
+        self.assertEqual((reply["ok"], reply["cookie"]), (True, "7656||a.b.c"))
+        asked = [c for c in socket.sent if c["method"] == "Network.getCookies"]
+        self.assertEqual(asked[0]["params"], {"urls": [main.STORE]})
+        self.assertEqual(opened, ["https://store.steampowered.com/wishlist/#ws"] * 2)
+
+    def test_no_cookie_and_no_token_means_signed_out(self):
+        fake_steam([main.STORE], value(""), cookies=[{"name": "sessionid", "value": "x"}])
+        reply = self.run_async(main.Plugin().get_token())
+        self.assertFalse(reply["ok"])
+        self.assertIn("Sign in", reply["error"])
 
     def test_reports_signed_out(self):
         fake_steam([main.STORE], value(""))
@@ -102,6 +130,28 @@ class DeckyBackendTest(unittest.TestCase):
             self.assertIs(
                 self.run_async(main.Plugin().change_wishlist("removefromwishlist", 7)), expected
             )
+
+    def run_token_script(self, fetch_result):
+        harness = (
+            f"globalThis.fetch=async()=>({fetch_result});"
+            f"Promise.resolve({main.TOKEN_SCRIPT}).then((v)=>console.log(JSON.stringify(v)));"
+        )
+        done = subprocess.run(
+            [shutil.which("node"), "-e", harness], check=True, capture_output=True, text=True
+        )
+        return done.stdout.strip()
+
+    def test_token_script_reads_a_token(self):
+        good = "{ok:true,redirected:false,json:async()=>({data:{webapi_token:'abc'}})}"
+        self.assertEqual(self.run_token_script(good), '"abc"')
+
+    def test_token_script_treats_a_web_page_as_signed_out(self):
+        for page in (
+            "{ok:true,redirected:true,json:async()=>{throw new SyntaxError('<!DOCTYPE')}}",
+            "{ok:true,redirected:false,json:async()=>{throw new SyntaxError('<!DOCTYPE')}}",
+            "{ok:false,redirected:false,json:async()=>({})}",
+        ):
+            self.assertEqual(self.run_token_script(page), '""')
 
     def test_change_script_is_valid_javascript(self):
         script = main.CHANGE_SCRIPT % ('"removefromwishlist"', 7)
