@@ -1,7 +1,7 @@
 [plugin]
 id = "comaapps.steam-wishlist-cleaner"
 name = "Steam Wishlist Cleaner"
-version = "1.0.0"
+version = "1.0.1"
 author = "ComaApps"
 
 [backend]

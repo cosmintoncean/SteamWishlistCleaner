@@ -149,3 +149,39 @@ Public, all regions, free.
 
 Use the certification notes above.
 
+# Updating to 1.0.1
+
+Upload `dist/release/steam-wishlist-cleaner-browser-1.0.1.zip` as a new package. Push the
+website first, so the privacy policy address shows the new text.
+
+## Text for the new permission
+
+**cookies justification:**
+
+```
+Reads Steam's login cookie (steamLoginSecure) on store.steampowered.com. It holds the access token that Steam's own web requests need. Steam's December 2026 store redesign removed the older page that handed the token out, so the extension reads it from the cookie. The value is used in memory only, to call api.steampowered.com on the user's behalf. It is never stored, logged or sent anywhere else.
+```
+
+**Host permission justification** (replace the old text):
+
+```
+store.steampowered.com: shows the panel on the wishlist page, reads Steam's login cookie described above, and removes or restores wishlist games when the user asks.
+api.steampowered.com: reads the user's wishlist, Steam Family library and game names.
+catalog.gamepass.com and displaycatalog.mp.microsoft.com: read the public Game Pass catalog, only if the user ticks Game Pass.
+www.playstation.com: reads the public PS Plus catalog, only if the user ticks PS Plus.
+```
+
+## Other fields
+
+| Field | Value |
+|---|---|
+| Website (Edge **Properties**) / Homepage URL (Chrome **Store listing**) | `https://comaapps.dev/steam-wishlist-cleaner/` |
+| Data usage | Unchanged: **Personally identifiable information** and **Authentication information** |
+| Privacy policy | `https://comaapps.dev/steam-wishlist-cleaner/privacy.html` |
+
+**Notes for certification (Edge) and test instructions (Chrome):** use the text above, and add:
+
+```
+Version 1.0.1 fixes sign-in after Steam's December 2026 store redesign. It adds the cookies permission and access to store.steampowered.com, to read Steam's login cookie (steamLoginSecure) for the access token. The token is used in memory only and sent only to api.steampowered.com.
+```
+
